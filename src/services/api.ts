@@ -67,6 +67,10 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<ApiResponse<T>> {
+    // Add connection timeout and better error handling
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+    
     const token = await this.getAuthToken();
 
     const doFetch = async (authToken?: string) => {
@@ -85,6 +89,7 @@ class ApiClient {
       const response = await fetch(`${this.baseUrl}${actualEndpoint}`, {
         ...options,
         headers,
+        signal: controller.signal,
       });
 
       let result: any = null;
@@ -100,6 +105,7 @@ class ApiClient {
       console.log(`🔐 Using token: ${token ? `${token.substring(0, 20)}...` : 'None'}`);
 
       let { response, result } = await doFetch(token || undefined);
+      clearTimeout(timeoutId);
 
       if (
         response.status === 401 ||
@@ -114,7 +120,23 @@ class ApiClient {
       console.log(`📡 Response from ${endpoint}:`, result);
       return result ?? { success: false, error: 'Empty response', code: 'EMPTY_RESPONSE' };
     } catch (error) {
+      clearTimeout(timeoutId);
       console.error('API request failed:', error);
+      
+      // Provide more specific error messages
+      if (error instanceof Error) {
+        if (error.name === 'AbortError') {
+          return { success: false, error: 'Request timeout - backend may not be running', code: 'TIMEOUT_ERROR' };
+        }
+        if (error.message.includes('Failed to fetch')) {
+          return { 
+            success: false, 
+            error: `Cannot connect to backend at ${this.baseUrl}. Make sure the backend server is running.`, 
+            code: 'CONNECTION_ERROR' 
+          };
+        }
+      }
+      
       return { success: false, error: 'Network error', code: 'NETWORK_ERROR' };
     }
   }

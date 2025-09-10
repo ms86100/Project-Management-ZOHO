@@ -92,9 +92,23 @@ const Dashboard = () => {
         setUserRole(response.data?.role || null);
       } else {
         console.error("Error fetching user role:", response.error);
+        
+        // Show user-friendly error message for connection issues
+        if (response.code === 'CONNECTION_ERROR' || response.code === 'TIMEOUT_ERROR') {
+          toast({
+            title: "Backend Connection Error",
+            description: "Cannot connect to the backend server. Please ensure the backend is running on port 3001.",
+            variant: "destructive",
+          });
+        }
       }
     } catch (error) {
       console.error("Error fetching user role:", error);
+      toast({
+        title: "Connection Error",
+        description: "Failed to connect to the backend. Please check if the server is running.",
+        variant: "destructive",
+      });
     }
   };
 
